@@ -1,0 +1,7 @@
+{
+  "uuid": "gnome-monitor@al-zakaria",
+  "name": "GNOME Monitor",
+  "description": "Penggunaan CPU dan GPU, suhu hotspot, serta laju jaringan di Top Bar.",
+  "shell-version": ["50"],
+  "version": 1
+}
