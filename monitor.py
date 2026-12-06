@@ -103,7 +103,8 @@ def gpu_hotspot(bus_id):
             current_bus = C.c_uint32()
             if get_bus(handle, C.byref(current_bus)) or current_bus.value != bus:
                 continue
-            sensors = ThermalSensors(C.sizeof(ThermalSensors) | (2 << 16), 1 << 9)
+            # On the RTX 3050, request bit 1 fills hotspot output slot 9.
+            sensors = ThermalSensors(C.sizeof(ThermalSensors) | (2 << 16), 1 << 1)
             if get_thermal(handle, C.byref(sensors)) == 0:
                 temperature = sensors.temperatures[9] / 256
                 if 0 < temperature < 255:
