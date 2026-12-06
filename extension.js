@@ -7,6 +7,8 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
+const THERMOMETER = '🌡︎';
+
 function percent(value) {
     return value == null ? '—' : `${Math.round(value)}%`;
 }
@@ -32,11 +34,23 @@ function speed(bytes, seconds) {
 export default class GnomeMonitor extends Extension {
     enable() {
         this._indicator = new PanelMenu.Button(0, 'GNOME Monitor', true);
+        const row = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
         this._label = new St.Label({
-            text: 'CPU —  ♨ —   GPU —  ♨ —   ↓ —  ↑ —',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._indicator.add_child(this._label);
+        this._downloadLabel = new St.Label({
+            style: 'font-family: monospace; width: 8em;',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._uploadLabel = new St.Label({
+            style: 'font-family: monospace; width: 8em;',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        row.add_child(this._label);
+        row.add_child(this._downloadLabel);
+        row.add_child(this._uploadLabel);
+        this._indicator.add_child(row);
+        this._updateLabels();
         Main.panel.addToStatusArea(this.uuid, this._indicator);
         this._sample();
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
@@ -55,6 +69,8 @@ export default class GnomeMonitor extends Extension {
         this._indicator.destroy();
         this._indicator = null;
         this._label = null;
+        this._downloadLabel = null;
+        this._uploadLabel = null;
     }
 
     _sample() {
@@ -93,7 +109,7 @@ export default class GnomeMonitor extends Extension {
             } catch (error) {
                 if (this._process === process) {
                     this._previous = null;
-                    this._label.text = 'CPU —  ♨ —   GPU —  ♨ —   ↓ —  ↑ —';
+                    this._updateLabels();
                     console.error(`GNOME Monitor: ${error.message}`);
                 }
             } finally {
@@ -130,9 +146,16 @@ export default class GnomeMonitor extends Extension {
         }
 
         this._previous = {...sample, now};
-        this._label.text = `CPU ${percent(cpu)}  ♨ ${temperature(sample.cpuTemp)}   ` +
-            `GPU ${percent(sample.gpu)}  ♨ ${temperature(sample.gpuTemp)}   ` +
-            `↓ ${speed(download, seconds)}  ↑ ${speed(upload, seconds)}`;
-        this._indicator.accessible_name = this._label.text;
+        this._updateLabels(cpu, sample.cpuTemp, sample.gpu, sample.gpuTemp,
+            speed(download, seconds), speed(upload, seconds));
+    }
+
+    _updateLabels(cpu, cpuTemp, gpu, gpuTemp, download = '—', upload = '—') {
+        this._label.text = `CPU ${percent(cpu)}  ${THERMOMETER} ${temperature(cpuTemp)}   ` +
+            `GPU ${percent(gpu)}  ${THERMOMETER} ${temperature(gpuTemp)}   `;
+        this._downloadLabel.text = `↓ ${download}`;
+        this._uploadLabel.text = `↑ ${upload}`;
+        this._indicator.accessible_name =
+            `${this._label.text}${this._downloadLabel.text}  ${this._uploadLabel.text}`;
     }
 }
