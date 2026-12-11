@@ -3,6 +3,7 @@
 import ctypes as C
 import json
 from pathlib import Path
+import shutil
 import subprocess
 
 
@@ -65,6 +66,32 @@ def network_counters():
     return counters
 
 
+def system_metrics():
+    memory = {}
+    for line in read("/proc/meminfo").splitlines():
+        key, _, value = line.partition(":")
+        if key in ("MemTotal", "MemAvailable", "SwapTotal", "SwapFree"):
+            memory[key] = int(value.split()[0]) * 1024
+
+    def usage(total_key, free_key):
+        if total_key in memory and free_key in memory:
+            return [memory[total_key] - memory[free_key], memory[total_key]]
+        return None
+
+    try:
+        disk = shutil.disk_usage("/")
+        disk_usage = [disk.used, disk.total]
+    except OSError:
+        disk_usage = None
+
+    uptime = read("/proc/uptime").split()
+    load = read("/proc/loadavg").split()
+    return dict(ram=usage("MemTotal", "MemAvailable"),
+                swap=usage("SwapTotal", "SwapFree"), disk=disk_usage,
+                uptime=float(uptime[0]) if uptime else None,
+                load=load[:3] or None)
+
+
 class ThermalSensors(C.Structure):
     _fields_ = [
         ("version", C.c_uint32),
@@ -115,19 +142,26 @@ def gpu_hotspot(bus_id):
 
 
 def gpu_metrics():
-    output = command("nvidia-smi", "--query-gpu=name,pci.bus_id,utilization.gpu",
+    output = command("nvidia-smi",
+                     "--query-gpu=name,pci.bus_id,utilization.gpu,temperature.gpu,memory.used,memory.total",
                      "--format=csv,noheader,nounits")
+
+    def number(value):
+        return int(value) if value.isdigit() else None
+
     for line in output.splitlines():
         fields = [field.strip() for field in line.split(",")]
-        if len(fields) == 3 and "RTX 3050" in fields[0]:
-            _, bus, utilization = fields
-            return int(utilization) if utilization.isdigit() else None, gpu_hotspot(bus)
-    return None, None
+        if len(fields) == 6 and "RTX 3050" in fields[0]:
+            name, bus, utilization, core_temp, used, total = fields
+            vram = [int(used) * 1024**2, int(total) * 1024**2] if used.isdigit() and total.isdigit() else None
+            return dict(gpu=number(utilization), gpuTemp=gpu_hotspot(bus),
+                        gpuName=name, gpuCoreTemp=number(core_temp), vram=vram)
+    return dict(gpu=None, gpuTemp=None)
 
 
 if __name__ == "__main__":
     cpu = cpu_counters()
     cpu_temp = cpu_hotspot()
     network = network_counters()
-    gpu, gpu_temp = gpu_metrics()
-    print(json.dumps(dict(cpu=cpu, cpuTemp=cpu_temp, network=network, gpu=gpu, gpuTemp=gpu_temp)))
+    print(json.dumps(dict(cpu=cpu, cpuTemp=cpu_temp, network=network,
+                          **gpu_metrics(), **system_metrics())))

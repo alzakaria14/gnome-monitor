@@ -2,6 +2,8 @@
 
 GNOME Monitor is a native GNOME Shell 50 extension for the Intel Core i5-12400F and NVIDIA GeForce RTX 3050. It updates the top bar every two seconds with CPU and GPU utilization, hotspot temperatures, and network throughput.
 
+Click the indicator to open the details tray. The tray updates while it is open and shows CPU load averages, GPU core temperature and VRAM usage, RAM and swap usage, root filesystem usage, uptime, and the default-route interfaces with current speeds and cumulative byte counters. The network counters reflect traffic recorded by the active interfaces, including local traffic. Unavailable readings appear as `—`.
+
 ## Installation
 
 Run this command from your GNOME desktop session as a regular user.
